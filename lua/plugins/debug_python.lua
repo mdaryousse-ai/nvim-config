@@ -1,58 +1,43 @@
+-- DAP, configured by hand instead of LazyVim's dap.core extra:
+-- dap.core claims <leader>d* (e.g. <leader>dc = continue), which would collide
+-- with the Diffview <leader>do/dc/dh/di maps. These keep the NvChad-era <C-S-*> keys.
 return {
-  -- DAP core
   {
     "mfussenegger/nvim-dap",
-    lazy = true, -- Keep lazy-loading
-    build = ":LazyRocksInstall nvim-dap", -- Explicitly trigger rock install
-    config = function()
-      local dap = require("dap")
-      vim.keymap.set("n", "<C-S-c>", dap.continue, { desc = "DAP: Continue" })
-      vim.keymap.set("n", "<C-S-b>", dap.toggle_breakpoint, { desc = "DAP: Toggle Breakpoint" })
-      vim.keymap.set("n", "<C-S-s>", dap.step_over, { desc = "DAP: Step Over" })
-      vim.keymap.set("n", "<C-S-i>", dap.step_into, { desc = "DAP: Step Into" })
-      vim.keymap.set("n", "<C-S-o>", dap.step_out, { desc = "DAP: Step Out" })
-    end,
+    keys = {
+      { "<C-S-c>", function() require("dap").continue() end, desc = "DAP: Continue" },
+      { "<C-S-b>", function() require("dap").toggle_breakpoint() end, desc = "DAP: Toggle Breakpoint" },
+      { "<C-S-s>", function() require("dap").step_over() end, desc = "DAP: Step Over" },
+      { "<C-S-i>", function() require("dap").step_into() end, desc = "DAP: Step Into" },
+      { "<C-S-o>", function() require("dap").step_out() end, desc = "DAP: Step Out" },
+    },
   },
-  -- DAP UI
   {
     "rcarriga/nvim-dap-ui",
     dependencies = { "mfussenegger/nvim-dap", "nvim-neotest/nvim-nio" },
-    lazy = false, -- Keep non-lazy for immediate UI setup
+    keys = {
+      { "<C-S-t>", function() require("dapui").toggle() end, desc = "DAP: Toggle DAP UI" },
+    },
     config = function()
       local dap, dapui = require("dap"), require("dapui")
       dapui.setup()
-      dap.listeners.before.attach.dapui_config = function()
-        dapui.open()
-      end
-      dap.listeners.before.launch.dapui_config = function()
-        dapui.open()
-      end
-      dap.listeners.before.event_terminated.dapui_config = function()
-        dapui.close()
-      end
-      dap.listeners.before.event_exited.dapui_config = function()
-        dapui.close()
-      end
-      vim.keymap.set("n", "<C-S-t>", dapui.toggle, { desc = "DAP: Toggle DAP UI" })
+      dap.listeners.before.attach.dapui_config = dapui.open
+      dap.listeners.before.launch.dapui_config = dapui.open
+      dap.listeners.before.event_terminated.dapui_config = dapui.close
+      dap.listeners.before.event_exited.dapui_config = dapui.close
     end,
   },
-  -- Virtual text
   {
     "theHamsta/nvim-dap-virtual-text",
     dependencies = { "mfussenegger/nvim-dap" },
-    lazy = true,
-    config = function()
-      require("nvim-dap-virtual-text").setup({})
-    end,
+    opts = {},
   },
-  -- Python DAP
   {
     "mfussenegger/nvim-dap-python",
-    ft = "python", -- Lazy-load on Python files
-    dependencies = { "mfussenegger/nvim-dap" },
-    build = ":LazyRocksInstall nvim-dap-python", -- Explicit rock install
+    ft = "python",
+    dependencies = { "mfussenegger/nvim-dap", "rcarriga/nvim-dap-ui", "theHamsta/nvim-dap-virtual-text" },
     config = function()
-      require("dap-python").setup("uv") -- Ensure 'uv' is correct (see below)
+      require("dap-python").setup("uv")
     end,
   },
 }
