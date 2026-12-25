@@ -13,6 +13,32 @@ local function graphics_backend()
   return "kitty"
 end
 
+-- Never fetch remote images: opening an untrusted file would otherwise make
+-- curl requests (tracking, or probing internal hosts). image.nvim defaults this
+-- to true per integration, so turn it off in each one, including those that are
+-- currently disabled.
+local function local_images_only()
+  local integrations = {}
+  for _, name in ipairs({ "markdown", "asciidoc", "typst", "neorg", "syslang", "html", "css", "org" }) do
+    integrations[name] = { download_remote_images = false }
+  end
+  integrations.markdown.enabled = true
+  integrations.markdown.clear_in_insert_mode = true
+  return integrations
+end
+
+-- Render mermaid only. diagram.nvim also auto-runs gnuplot/plantuml/d2 blocks
+-- when a file opens, and gnuplot scripts can execute shell commands.
+local function mermaid_only()
+  local md = require("diagram/integrations/markdown")
+  md.renderers = { require("diagram/renderers/mermaid") }
+  local query = md.query_buffer_diagrams
+  md.query_buffer_diagrams = function(bufnr)
+    return vim.tbl_filter(function(d) return d.renderer_id == "mermaid" end, query(bufnr))
+  end
+  return { md }
+end
+
 return {
   -- terminal graphics provider: draws diagram.nvim's PNGs into the buffer.
   -- No explicit `config` function -- lazy.nvim calls require("image").setup(opts).
@@ -72,24 +98,18 @@ return {
       -- occlusion mask and skips rendering entirely, so without ignoring it
       -- here no image ever draws in a buffer the cursor is in.
       window_overlap_clear_ft_ignore = { "cmp_menu", "cmp_docs", "", "smear-cursor" },
-      integrations = {
-        markdown = {
-          enabled = true,
-          clear_in_insert_mode = true,
-          download_remote_images = true,
-        },
-      },
+      integrations = local_images_only(),
     },
   },
 
-  -- renders mermaid/plantuml/d2/gnuplot fenced blocks through image.nvim
+  -- renders mermaid blocks through image.nvim (other renderers are disabled)
   {
     "3rd/diagram.nvim",
     dependencies = { "3rd/image.nvim" },
     -- lazy.lua sets defaults.lazy = true, so this needs an explicit trigger
     -- or it would never load. FileType fires before BufWinEnter, so the
     -- render autocmds are registered in time for the first buffer.
-    ft = { "markdown", "norg" },
+    ft = { "markdown" },
     -- explicit config: also start the mermaid source concealment that hides a
     -- block's body once its diagram image is on screen
     config = function(_, opts)
@@ -100,6 +120,7 @@ return {
       -- Must run before setup(): setup() does the first render.
       mc.follow_theme()
       mc.support_colon_blocks() -- ::: mermaid (Azure DevOps wiki) blocks too
+      opts.integrations = mermaid_only() -- also drops the neorg integration
       require("diagram").setup(opts)
       mc.setup()
 
